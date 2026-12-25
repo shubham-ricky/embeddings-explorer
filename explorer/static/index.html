@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embeddings explorer</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root { --bg:#fafafa; --panel:#fff; --border:#e3e3e3; --text:#1d1d1f; --muted:#6b6b6b; --accent:#2f6fde; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16171a; --panel:#1f2024; --border:#33353a; --text:#ececec; --muted:#9a9a9a; --accent:#6c9cff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:12px 18px; border-bottom:1px solid var(--border); display:flex; gap:12px; align-items:baseline; }
+  header h1 { font-size:18px; margin:0; }
+  header span { color:var(--muted); }
+  main { display:grid; grid-template-columns: 300px 1fr 340px; gap:12px; padding:12px; height:calc(100vh - 50px); }
+  section { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px; overflow:auto; }
+  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  textarea { width:100%; height:300px; font:12px/1.4 ui-monospace, monospace; resize:vertical; }
+  select, input, textarea, button { background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px; }
+  select, input[type=number], input[type=text] { width:100%; }
+  button { background:var(--accent); color:#fff; border:none; cursor:pointer; font-weight:600; padding:8px 12px; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .row { display:flex; gap:8px; } .row > * { flex:1; }
+  #plot { width:100%; height:100%; min-height:420px; }
+  .metric { display:flex; justify-content:space-between; border-bottom:1px dashed var(--border); padding:3px 0; }
+  .card { border:1px solid var(--border); border-left-width:6px; border-radius:6px; padding:8px; margin:8px 0; cursor:pointer; }
+  .card.active { outline:2px solid var(--accent); }
+  .card h3 { margin:0 0 2px; font-size:14px; }
+  .muted { color:var(--muted); font-size:12px; }
+  ul { padding-left:18px; margin:6px 0; }
+  .note { background:rgba(255,180,0,.12); border:1px solid rgba(255,180,0,.4); padding:6px 8px; border-radius:6px; font-size:12px; margin-top:8px; }
+  .err { color:#d33; font-size:12px; margin-top:6px; }
+</style>
+</head>
+<body>
+<header><h1>Embeddings explorer</h1><span>sentences → vectors → 2D map + clusters</span></header>
+<main>
+  <section>
+    <label for="dataset">Sample data</label>
+    <select id="dataset"></select>
+    <label for="texts">Sentences (one per line)</label>
+    <textarea id="texts" spellcheck="false"></textarea>
+    <div class="row">
+      <div><label for="backend">Embeddings</label>
+        <select id="backend"><option value="auto">auto</option><option value="fastembed">fastembed (neural)</option><option value="tfidf">tfidf (baseline)</option></select></div>
+      <div><label for="reducer">2D map</label>
+        <select id="reducer"><option>pca</option><option>tsne</option><option>umap</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="k">Clusters (0 = auto)</label><input id="k" type="number" min="0" max="30" value="0"></div>
+      <div><label for="colorby">Colour by</label>
+        <select id="colorby"><option value="cluster">cluster</option><option value="label">known label</option></select></div>
+    </div>
+    <label><input id="claude" type="checkbox"> Name clusters with Claude (needs API access)</label>
+    <button id="go" style="width:100%;margin-top:10px">Build map</button>
+    <div id="error" class="err"></div>
+  </section>
+
+  <section style="padding:4px"><div id="plot"></div></section>
+
+  <section>
+    <div id="metrics" class="muted">Build a map to see clusters.</div>
+    <label for="query">Find similar sentences</label>
+    <div class="row"><input id="query" type="text" placeholder="e.g. a storm is coming"><button id="search" style="flex:0 0 auto">Search</button></div>
+    <div id="neighbours"></div>
+    <div id="clusters"></div>
+  </section>
+</main>
+
+<script>
+const PALETTE = ["#2f6fde","#e8710a","#1e9e5a","#d93a52","#8b5cf6","#0ea5b7","#b8860b","#e05fae","#6b7280","#65a30d"];
+const color = i => PALETTE[i % PALETTE.length];
+const $ = id => document.getElementById(id);
+let loaded = { texts: [], labels: null };
+let result = null, activeCluster = null, neighbourIds = [], queryXY = null;
+
+function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+function wrap(s, n = 60) { return s.replace(new RegExp(`(.{1,${n}})(\\s|$)`, "g"), "$1<br>"); }
+function esc(s) { return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) } : {});
+  const data = await r.json();
+  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail));
+  return data;
+}
+
+async function loadDatasets() {
+  const names = await api("/api/datasets");
+  $("dataset").replaceChildren(...names.map(n => { const o = el("option", n); o.value = n; return o; }));
+  $("dataset").value = names.includes("sentences.csv") ? "sentences.csv" : names[0];
+  await loadDataset();
+}
+async function loadDataset() {
+  loaded = await api("/api/datasets/" + encodeURIComponent($("dataset").value));
+  $("texts").value = loaded.texts.join("\n");
+}
+
+function currentTexts() { return $("texts").value.split("\n").map(s => s.trim()).filter(Boolean); }
+function currentLabels(texts) {
+  // Known labels only line up if the sentences are unchanged.
+  return loaded.labels && texts.length === loaded.texts.length && texts.every((t, i) => t === loaded.texts[i]) ? loaded.labels : null;
+}
+
+async function build() {
+  $("go").disabled = true; $("error").textContent = "";
+  const texts = currentTexts();
+  try {
+    result = await api("/api/explore", {
+      texts, labels: currentLabels(texts), backend: $("backend").value, reducer: $("reducer").value,
+      k: Number($("k").value) || 0, name_with_claude: $("claude").checked,
+    });
+    activeCluster = null; neighbourIds = []; queryXY = null; $("neighbours").replaceChildren();
+    render();
+  } catch (e) { $("error").textContent = e.message; }
+  finally { $("go").disabled = false; }
+}
+
+function groups() {
+  const byLabel = $("colorby").value === "label" && result.points[0].label != null;
+  const key = p => byLabel ? p.label : p.cluster;
+  const names = byLabel ? [...new Set(result.points.map(key))] : result.clusters.map(c => c.id);
+  return names.map((g, gi) => ({
+    name: byLabel ? g : `${g}: ${result.clusters[g].name}`,
+    color: color(gi), points: result.points.filter(p => key(p) === g), cluster: byLabel ? null : g,
+  }));
+}
+
+function render() {
+  const traces = groups().map(g => ({
+    type: "scattergl", mode: "markers", name: g.name, x: g.points.map(p => p.x), y: g.points.map(p => p.y),
+    text: g.points.map(p => wrap(esc(p.text)) + (p.label ? `<i>label: ${esc(p.label)}</i>` : "")),
+    hovertemplate: "%{text}<extra></extra>",
+    marker: { size: 10, color: g.color,
+      opacity: g.points.map(p => (activeCluster == null || p.cluster === activeCluster) ? 0.9 : 0.12),
+      line: { width: g.points.map(p => neighbourIds.includes(p.i) ? 3 : 0), color: "#111" } },
+  }));
+  if (queryXY) traces.push({ type: "scatter", mode: "markers", name: "your query", x: [queryXY[0]], y: [queryXY[1]],
+    marker: { symbol: "star", size: 18, color: "#111", line: { width: 1, color: "#fff" } }, hoverinfo: "name" });
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  Plotly.react("plot", traces, {
+    margin: { l: 30, r: 10, t: 30, b: 30 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+    font: { color: dark ? "#ececec" : "#1d1d1f" }, legend: { orientation: "h", y: -0.08 },
+    title: { text: `${result.backend} · ${result.dims} dims → ${result.reducer} · k=${result.k}`, font: { size: 13 } },
+    xaxis: { zeroline: false, showgrid: false }, yaxis: { zeroline: false, showgrid: false },
+  }, { responsive: true });
+  renderSide();
+}
+
+function renderSide() {
+  const m = result.metrics, box = $("metrics");
+  box.replaceChildren();
+  const metric = (k, v) => { const d = el("div", null, "metric"); d.append(el("span", k), el("b", v)); box.append(d); };
+  metric("Embedding backend", `${result.backend} (${result.dims} dims)`);
+  metric("Clusters", `${result.k}${Object.keys(m.k_tried).length ? " (auto)" : ""}`);
+  metric("Silhouette (−1 to 1)", m.silhouette ?? "n/a");
+  if (m.adjusted_rand_index != null) metric("Agreement with labels (ARI)", m.adjusted_rand_index);
+  if (result.reducer_info.explained_variance) metric("PCA variance shown", result.reducer_info.explained_variance.map(v => (v * 100).toFixed(1) + "%").join(" + "));
+  if (result.backend_note) box.append(el("div", result.backend_note, "note"));
+  if (result.naming_error) box.append(el("div", "Claude naming skipped: " + result.naming_error, "note"));
+
+  const list = $("clusters");
+  list.replaceChildren(el("label", `Clusters (named by ${result.naming}). Click one to focus it.`));
+  result.clusters.forEach(c => {
+    const card = el("div", null, "card" + (activeCluster === c.id ? " active" : ""));
+    card.style.borderLeftColor = color(c.id);
+    card.append(el("h3", `${c.id}: ${c.name}`), el("div", `${c.size} sentences · top words: ${c.top_terms.join(", ")}`, "muted"));
+    if (c.description) card.append(el("div", c.description));
+    const members = activeCluster === c.id ? result.points.filter(p => p.cluster === c.id).map(p => p.text) : c.examples.slice(0, 3);
+    const ul = el("ul"); members.forEach(t => ul.append(el("li", t))); card.append(ul);
+    if (activeCluster !== c.id) card.append(el("div", "most typical members shown, click for all", "muted"));
+    card.onclick = () => { activeCluster = activeCluster === c.id ? null : c.id; render(); };
+    list.append(card);
+  });
+}
+
+async function search() {
+  const query = $("query").value.trim();
+  if (!query || !result) return;
+  try {
+    const r = await api("/api/neighbours", { query, n: 5 });
+    neighbourIds = r.neighbours.map(n => n.i); queryXY = r.xy;
+    const box = $("neighbours"); box.replaceChildren();
+    const ol = el("ol"); r.neighbours.forEach(n => ol.append(el("li", `${n.similarity.toFixed(2)}  ${n.text}`)));
+    box.append(ol);
+    if (!r.xy) box.append(el("div", `${result.reducer} can't place new points without re-running, so only the neighbours are outlined.`, "muted"));
+    render();
+  } catch (e) { $("error").textContent = e.message; }
+}
+
+$("dataset").onchange = loadDataset;
+$("go").onclick = build;
+$("search").onclick = search;
+$("query").onkeydown = e => { if (e.key === "Enter") search(); };
+$("colorby").onchange = () => result && render();
+loadDatasets().then(build).catch(e => $("error").textContent = e.message);
+</script>
+</body>
+</html>

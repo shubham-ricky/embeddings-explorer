@@ -1,0 +1,73 @@
+text,topic
+The striker scored twice in the second half to win the match.,sports
+Our goalkeeper made a brilliant save in the penalty shootout.,sports
+The marathon runners crossed the finish line in under three hours.,sports
+She served an ace on match point to take the tennis title.,sports
+The coach rested three players before the championship final.,sports
+Basketball fans packed the stadium for the playoff game.,sports
+The cyclist attacked on the final climb and won the stage.,sports
+He broke the national record in the 100 metre sprint.,sports
+The referee showed a red card after a dangerous tackle.,sports
+Our swim team trained at dawn before the relay race.,sports
+The cricket captain chose to bat first after winning the toss.,sports
+The league table changed after a late equaliser in the derby.,sports
+Simmer the tomato sauce with garlic and basil for twenty minutes.,cooking
+Knead the bread dough until it is smooth and elastic.,cooking
+Season the chicken with salt and pepper before roasting it.,cooking
+Whisk the eggs and sugar until the batter turns pale.,cooking
+Fry the onions slowly in butter until they caramelise.,cooking
+This curry recipe needs coconut milk and fresh chillies.,cooking
+Let the cake cool on a rack before adding the icing.,cooking
+Chop the vegetables finely and stir fry them in a hot wok.,cooking
+Marinate the beef overnight in soy sauce and ginger.,cooking
+Bake the pastry at 200 degrees until golden and crisp.,cooking
+Add a pinch of salt to the pasta water before it boils.,cooking
+The soup tastes better with a squeeze of lemon and fresh herbs.,cooking
+The central bank raised interest rates to fight inflation.,finance
+Investors sold shares after the company missed its earnings forecast.,finance
+A diversified portfolio spreads risk across stocks and bonds.,finance
+The stock market fell sharply on fears of a recession.,finance
+She opened a savings account with a higher interest rate.,finance
+The bank approved the mortgage after checking his credit history.,finance
+Quarterly revenue grew while operating costs stayed flat.,finance
+Bond yields rose as traders expected tighter monetary policy.,finance
+The startup raised funding from venture capital investors.,finance
+Dividend payments make some stocks attractive for retirees.,finance
+The currency weakened against the dollar after the budget.,finance
+Index funds charge lower fees than actively managed funds.,finance
+The rocket launched the satellite into low Earth orbit.,space
+Astronauts on the space station grew lettuce in microgravity.,space
+The telescope captured images of a distant spiral galaxy.,space
+A rover landed on Mars to search for signs of ancient water.,space
+The comet will pass close to the Sun next spring.,space
+Scientists detected an exoplanet orbiting a nearby red dwarf star.,space
+The lunar module touched down near the Moon's south pole.,space
+Black holes bend light so strongly that nothing can escape.,space
+The spacecraft used a gravity assist from Jupiter.,space
+A solar flare disrupted radio signals around the planet.,space
+The astronaut completed a six hour spacewalk to repair the panel.,space
+Meteor showers are best seen far from city lights.,space
+The function returns a list after filtering the input array.,programming
+Write unit tests before you refactor the parsing module.,programming
+The compiler reported a type error on line 42.,programming
+Use a dictionary to look up each key in constant time.,programming
+The server crashed because of an unhandled null pointer exception.,programming
+Commit your changes and open a pull request for review.,programming
+A recursive function needs a base case to stop.,programming
+The API returns JSON that the frontend renders as a table.,programming
+Profile the code to find which loop is the bottleneck.,programming
+The bug only appears when two threads write to the same variable.,programming
+Install the package and import it at the top of the script.,programming
+Indexing the database column made the query much faster.,programming
+Heavy rain and thunderstorms are expected this afternoon.,weather
+The forecast says temperatures will drop below freezing tonight.,weather
+A strong typhoon is moving towards the coast with high winds.,weather
+The humidity makes the heat feel even worse today.,weather
+Fog reduced visibility on the highway this morning.,weather
+Snow will cover the mountains by the weekend.,weather
+The monsoon brings weeks of rain to the region every year.,weather
+Clear skies and a light breeze make it a perfect sunny day.,weather
+The heatwave pushed temperatures above 40 degrees.,weather
+A cold front will bring showers and cooler air tomorrow.,weather
+Hail damaged cars during the brief but violent storm.,weather
+The wind chill makes it feel colder than the thermometer shows.,weather
